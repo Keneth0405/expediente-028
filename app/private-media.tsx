@@ -2,7 +2,7 @@
 import React,{useEffect,useState} from 'react';
 import {Camera,Film,X,Play,ChevronLeft,ChevronRight,LockKeyhole} from 'lucide-react';
 export type PrivateAsset={id:string;kind:'photo'|'video';caption:string;message?:string;mime:string;bytes:number};
-function Media({asset,mediaKey}:{asset:PrivateAsset;mediaKey?:string}){
+export function Media({asset,mediaKey}:{asset:PrivateAsset;mediaKey?:string}){
  const [url,setUrl]=useState(''),[error,setError]=useState('');
  useEffect(()=>{let alive=true,blobUrl='';setUrl('');setError('');const controller=new AbortController();
  async function load(){if(!mediaKey){setError('No se pudo abrir el almacén privado.');return;}try{

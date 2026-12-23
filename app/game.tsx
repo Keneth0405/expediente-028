@@ -11,7 +11,8 @@ type FileRow={id:string;title:string;type:string;status:'available'|'locked'|'so
 type Evidence={id:string;title:string;clue:string;letter?:string};
 type Suspect={name:string;role:string;relation:string;motive:string;statement:string;alibi:string;secret?:string;contradiction?:string};
 export type GameState=Exploration & {started:boolean;step:number;current:string|null;complete:boolean;files:FileRow[];evidence:Evidence[];suspects:Suspect[];hints:Record<string,number>;requirements:{id:string;name:string;icon:string;source:string;found:boolean;puzzle?:string;room?:string}[]};
-type Album={photos:{key:string;caption:string;message?:string}[];letters:{title:string;text:string}[];music:{title:string;url:string;key?:string}[];timeline:{date:string;text:string}[];lastLetter:string;finalLetter:string;archive:PrivateAsset[];gifts:{title:string;subtitle:string;url:string;icon:string}[];birthdayLetters?:{title:string;text:string}[]};
+import type {BookSettings} from '../lib/album-content';
+type Album={photos:{key:string;caption:string;message?:string}[];letters:{title:string;text:string}[];music:{title:string;url:string;key?:string}[];timeline:{date:string;text:string}[];lastLetter:string;finalLetter:string;archive:PrivateAsset[];gifts:{title:string;subtitle:string;url:string;icon:string}[];birthdayLetters?:{title:string;text:string}[];book?:BookSettings};
 export type AlbumData={album:Album;mediaKey?:string;culprits:string[];letters:{title:string;text:string}[]};
 export async function api(action:string,body?:unknown,query=''){
  const r=await fetch('/api/game?action='+action+query,{method:body===undefined?'GET':'POST',headers:body instanceof FormData?{}:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body),cache:'no-store'});
@@ -74,10 +75,10 @@ function Board({state,onOpen}:{state:GameState;onOpen:(id:string)=>void}){
 export function Finale({data,onAlbum}:{data:AlbumData;onAlbum:()=>void}){
  return <BirthdayFinal data={data} onAlbum={onAlbum}/>;
 }
-export function AlbumView({data}:{data:AlbumData}){return <BirthdayAlbum data={data}/>;}
+export function AlbumView({data,onExit}:{data:AlbumData;onExit?:()=>void}){return <BirthdayAlbum data={data} onExit={onExit}/>;}
 export default function Game(){
  const [state,setState]=useState<GameState|null>(null),[screen,setScreen]=useState('welcome'),[puzzle,setPuzzle]=useState<{puzzle:PublicPuzzle;solved:boolean;clue?:string}|null>(null),[album,setAlbum]=useState<AlbumData|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[nav,setNav]=useState(false),[discovery,setDiscovery]=useState<Item|null>(null),[inviteRequired,setInviteRequired]=useState(false); 
- const refresh=async()=>{try{const s=await api('state');setState(s);}catch(e){if((e as Error).name==='InvitationRequired')setInviteRequired(true);else setError((e as Error).message);}};
+ const refresh=async()=>{try{const s=await api('state');setState(s);if(s.complete){setAlbum(await api('album'));setScreen('album');}}catch(e){if((e as Error).name==='InvitationRequired')setInviteRequired(true);else setError((e as Error).message);}};
  useEffect(()=>{refresh();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});},[]);
  const go=(s:string)=>{setScreen(s);setNav(false);setError('');window.scrollTo({top:0,behavior:'smooth'});};
  async function start(){setBusy(true);try{setState(await api('start',{}));go('library');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
@@ -85,6 +86,7 @@ export default function Game(){
  async function showAlbum(s='final'){setBusy(true);try{setAlbum(await api('album'));go(s);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function discover(id:string){try{const r=await api('discover',{id});setState(r.state);setDiscovery(r.item);}catch(e){setError((e as Error).message);}}
  const success=async(s:GameState)=>{setState(s);if(s.complete)await showAlbum();else go('library');};
+ if(album&&(screen==='album'||screen==='final'))return <AlbumView data={album}/>;
  const ingame=!['welcome','instructions'].includes(screen);
  return <div className={'app '+(ingame?'ingame':'')+(screen==='album'||screen==='final'?' romantic':'')}>
  <header className="topbar"><button className="brand" onClick={()=>go(state?.started?'library':'welcome')}><div className="brand-seal">028</div><span><strong>EXPEDIENTE</strong><small>ARCHIVO PRIVADO</small></span></button>{ingame&&<nav className={nav?'open':''}><button className={screen==='library'?'active':''} onClick={()=>go('library')}><Archive size={18}/> Expedientes</button><button className={screen==='mansion'?'active':''} onClick={()=>go('mansion')}><Compass size={18}/> Mansión</button><button className={screen==='inventory'?'active':''} onClick={()=>go('inventory')}><KeyRound size={18}/> Objetos</button><button className={screen==='board'?'active':''} onClick={()=>go('board')}><Users size={18}/> Investigación</button><button className={screen==='album'?'active':''} disabled={!state?.complete} onClick={()=>showAlbum('album')}><Heart size={18}/> Legado</button></nav>}<div className="top-tools">{ingame&&<button className="mobile-menu" onClick={()=>setNav(!nav)} aria-label="Menú"><Menu/></button>}</div></header>

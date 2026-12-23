@@ -1,11 +1,11 @@
 # EXPEDIENTE 028 — Una historia de amor, mentiras y secretos
-## Versión 3.0 — Edición cumpleaños · Vercel + Supabase
+## Versión 4.0 — En todas mis páginas · Vercel + Supabase
 
 **Si ya instalaste el proyecto anterior, comienza por ACTUALIZACION.md.** No crees nuevas tablas ni vuelvas a subir los medios originales.
 
-Este proyecto conserva la estética y el contenido de la experiencia: 22 desafíos, seis sospechosos, carrusel de sobres, seis habitaciones, hallazgos secretos, objetos reutilizables, cartas, ilustración de Chimuelo y álbum final con 54 fotos y 25 videos optimizados. Incluye enlaces a los siete regalos anteriores.
+Este proyecto conserva la estética y el contenido de la experiencia: 22 desafíos, seis sospechosos, carrusel de sobres, seis habitaciones, hallazgos secretos, objetos reutilizables, cartas, ilustración de Chimuelo y álbum final con 54 fotos, 25 videos optimizados y 25 miniaturas cifradas nuevas. Incluye enlaces a los siete regalos anteriores.
 
-La aplicación original de ChatGPT Sites sigue intacta. Esta actualización está destinada a la versión de Vercel: conserva la configuración compatible de Supabase y aplica automáticamente la reparación de los expedientes 08, 09 y 13. Los nuevos enlaces personales inician partidas independientes.
+La aplicación original de ChatGPT Sites sigue intacta. Esta actualización está destinada a la versión de Vercel: conserva la configuración compatible de Supabase y aplica automáticamente la reparación de los expedientes 08, 09 y 13 y el nuevo álbum interactivo de cumpleaños. Los nuevos enlaces personales inician partidas independientes.
 
 ## Antes de comenzar
 
@@ -79,7 +79,7 @@ Cuando esté publicado, Vercel te dará una URL.
 - **Juego**: `https://TU-PROYECTO.vercel.app/`. Genera un enlace personal desde /autor > Partidas > Crear enlace para Diana. Diana lo abre directamente sin contraseña. El enlace dura un año, identifica una partida y puede reabrirse en otro dispositivo. El acceso directo a la raíz sin invitación no da acceso a la historia ni al álbum.
 - **Panel secreto del autor**: `https://TU-PROYECTO.vercel.app/autor`. Introduce ADMIN_PASSWORD, la única contraseña solicitada. Encontrarás capítulos, respuestas, álbum, previsualización, partida y botón de reinicio. La sesión de autor dura 8 horas.
 - El orden maestro es fijo para que los objetos y las pistas no queden incongruentes. Puedes consultar todas las respuestas y editar documentos, pistas y cartas desde el panel.
-- Los 79 medios cifrados se abren al completar los 22 desafíos o desde la previsualización autorizada. Usa siempre HTTPS en producción.
+- Los 79 medios y las 25 miniaturas cifradas se abren al completar los 22 desafíos o desde la previsualización autorizada. Usa siempre HTTPS en producción.
 - Se admiten archivos nuevos de hasta 4 MB desde el panel (límite conservador de las funciones de Vercel). Los videos de origen ya están incluidos en el álbum; las nuevas subidas del panel aceptan imágenes, no videos.
 
 ## 5. Prueba en tu computadora (opcional)
@@ -142,7 +142,7 @@ vercel.json           Configuración de despliegue
 - Las cookies de acceso son HttpOnly, Secure y SameSite=Strict y tienen firma HMAC. No se confía en encabezados de identidad suministrados por el navegador.
 - Las fotos y videos incluidos están cifrados AES-256-GCM con una clave exclusiva de esta versión, distinta de la del sitio original. Una vez autorizado, el navegador descifra la copia para mostrarla. Ninguna solución puede impedir que una persona autorizada capture o conserve recursos que ya puede ver.
 - No reemplaces ALBUM_MEDIA_KEY: los archivos incluidos quedarían ilegibles. Los datos cargados posteriormente se mantienen en el bucket privado de Supabase.
-- Se han verificado el build Next.js, TypeScript, la ruta de 22 etapas (incluyendo sopa, francés y crucigrama), los bloqueos por evidencias, las simulaciones de autor, el acceso por invitación, el bloqueo de API y el descifrado de los 79 medios. La prueba visual en un teléfono real y la partida interactiva en producción siguen pendientes. La disponibilidad del servicio Supabase y de Vercel en tu cuenta requiere completar el despliegue y el checklist anterior. No se incluye ninguna cuenta, instancia ni contraseña de terceros.
+- Se han verificado el build Next.js, TypeScript, la ruta de 22 etapas (incluyendo sopa, francés y crucigrama), los bloqueos por evidencias, las simulaciones de autor, el acceso por invitación, el bloqueo de API y el descifrado de los 79 medios. La portada y 37 páginas iniciales del álbum incluyen interacciones y navegación adaptable. La prueba visual en un teléfono real y la partida interactiva en producción siguen pendientes. La disponibilidad del servicio Supabase y de Vercel en tu cuenta requiere completar el despliegue y el checklist anterior. No se incluye ninguna cuenta, instancia ni contraseña de terceros.
 
 ### Documentación oficial consultada
 
