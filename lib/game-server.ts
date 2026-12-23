@@ -1,11 +1,12 @@
 import {MASTER_ROUTE,PUZZLES,DEFAULT_ALBUM,assertRoute,normalize,validatePuzzle,publicPuzzle,publicSuspects,type Puzzle} from './case-data.ts';
 import {STORY,EXPANDED_FINAL,EXPANDED_LAST,GIFTS} from './story.ts';
 import {ARCHIVE_MEDIA,type ArchiveMedia} from './archive-media.ts';
-import {exploration,SPOTS} from './exploration.ts';
+import {exploration,SPOTS,evidenceRequirements} from './exploration.ts';
+import {BIRTHDAY_LETTERS,birthdayMessage} from './birthday.ts';
 import type {Runtime,GameDatabase} from './runtime-types.ts';
-type GameConfig={route:string[];puzzles:Puzzle[];album:typeof DEFAULT_ALBUM & {archive:ArchiveMedia[];gifts:typeof GIFTS}};
+type GameConfig={revision?:number;route:string[];puzzles:Puzzle[];album:typeof DEFAULT_ALBUM & {archive:ArchiveMedia[];gifts:typeof GIFTS;birthdayLetters:typeof BIRTHDAY_LETTERS}};
 type Progress={id:string;step:number;started:number;updated:number;hints:string;discoveries:string};
-const defaults=():GameConfig=>({route:[...MASTER_ROUTE],puzzles:PUZZLES.map(p=>({...structuredClone(p),...STORY[p.id]})),album:{...structuredClone(DEFAULT_ALBUM),archive:ARCHIVE_MEDIA,gifts:GIFTS,finalLetter:EXPANDED_FINAL,lastLetter:EXPANDED_LAST,timeline:[{date:'Los primeros meses',text:'Cartas, flores y pequeños detalles que celebran lo nuestro.'},{date:'Seis meses',text:'Un rincón para guardar cartas y recuerdos.'},{date:'Ocho meses',text:'Un rompecabezas para seguir construyendo juntos.'},{date:'Primer aniversario',text:'Una carta sobre elegirnos y crecer juntos.'}]}});
+const defaults=():GameConfig=>({revision:3,route:[...MASTER_ROUTE],puzzles:PUZZLES.map(p=>({...structuredClone(p),...STORY[p.id]})),album:{...structuredClone(DEFAULT_ALBUM),archive:ARCHIVE_MEDIA.map((a,i)=>({...a,message:birthdayMessage(i)})),gifts:GIFTS,birthdayLetters:BIRTHDAY_LETTERS,finalLetter:EXPANDED_FINAL,lastLetter:EXPANDED_LAST,timeline:[{date:'Los primeros meses',text:'Cartas, flores y pequeños detalles que celebran lo nuestro.'},{date:'Seis meses',text:'Un rincón para guardar cartas y recuerdos.'},{date:'Ocho meses',text:'Un rompecabezas para seguir construyendo juntos.'},{date:'Primer aniversario',text:'Una carta sobre elegirnos y crecer juntos.'}]}});
 const json=(body:unknown,status=200,headers:Record<string,string>={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...headers}});
 const fail=(error:string,status=400)=>json({error},status);
 const bytes=(s:string)=>new TextEncoder().encode(s);
@@ -19,7 +20,15 @@ async function admin(req:Request,env:Runtime,userId:string){
  const [expiry,mac]=token.split('.');if(!expiry||!mac||!/^\d+$/.test(expiry)||Number(expiry)<Date.now())return false;
  return equal(mac,await sign(env.SESSION_SECRET,userId+'.'+expiry));
 }
-async function readConfig(db:GameDatabase):Promise<GameConfig>{const r=await db.prepare('SELECT value FROM game_config WHERE id=?').bind('main').first<{value:string}>();if(!r)return defaults();const old=JSON.parse(r.value) as GameConfig,d=defaults();return {...d,...old,puzzles:old.puzzles.map(p=>{const base=PUZZLES.find(x=>x.id===p.id);return {...p,story:p.story??STORY[p.id]?.story,letter:p.letter===base?.letter?STORY[p.id]?.letter:p.letter??STORY[p.id]?.letter};}),album:{...d.album,...old.album,archive:old.album.archive??d.album.archive,gifts:old.album.gifts??d.album.gifts,finalLetter:old.album.finalLetter===DEFAULT_ALBUM.finalLetter?d.album.finalLetter:old.album.finalLetter,lastLetter:old.album.lastLetter===DEFAULT_ALBUM.lastLetter?d.album.lastLetter:old.album.lastLetter,timeline:old.album.timeline.length?old.album.timeline:d.album.timeline}};}
+async function readConfig(db:GameDatabase):Promise<GameConfig>{
+ const r=await db.prepare('SELECT value FROM game_config WHERE id=?').bind('main').first<{value:string}>(),d=defaults();if(!r)return d;
+ const old=JSON.parse(r.value) as GameConfig;
+ return {...d,...old,revision:3,puzzles:old.puzzles.map(p=>{
+ const base=d.puzzles.find(x=>x.id===p.id)!;
+ const repaired=['08','09','13'].includes(p.id)&&old.revision!==3;
+ return {...p,story:p.story??base.story,letter:p.letter===PUZZLES.find(x=>x.id===p.id)?.letter?base.letter:p.letter??base.letter,...(repaired?{type:base.type,document:base.document,prompt:base.prompt,answer:base.answer,hints:base.hints,grid:base.grid,words:base.words,languages:base.languages,languageAnswers:base.languageAnswers,crossword:base.crossword,crosswordSolution:base.crosswordSolution}: {})};
+ }),album:{...d.album,...old.album,archive:(old.album.archive??d.album.archive).map((a,i)=>({...a,message:a.message??birthdayMessage(i)})),gifts:old.album.gifts??d.album.gifts,birthdayLetters:old.album.birthdayLetters??d.album.birthdayLetters,finalLetter:old.album.finalLetter===DEFAULT_ALBUM.finalLetter?d.album.finalLetter:old.album.finalLetter,lastLetter:old.album.lastLetter===DEFAULT_ALBUM.lastLetter?d.album.lastLetter:old.album.lastLetter,timeline:old.album.timeline.length?old.album.timeline:d.album.timeline}};
+}
 async function getProgress(db:GameDatabase,id:string):Promise<Progress>{return (await db.prepare('SELECT * FROM game_progress WHERE id=?').bind(id).first<Progress>())??{id,step:0,started:0,updated:0,hints:'{}',discoveries:'[]'};}
 async function ensureProgress(db:GameDatabase,id:string){await db.prepare('INSERT OR IGNORE INTO game_progress (id,step,started,updated,hints) VALUES (?,0,0,?,?)').bind(id,Date.now(),'{}').run();}
 function displayOrder(id:string,ids:string[]){
@@ -28,12 +37,23 @@ function displayOrder(id:string,ids:string[]){
 }
 function state(c:GameConfig,p:Progress){
  const solved=c.route.slice(0,p.step),current=c.route[p.step]??null;
- return {started:!!p.started,step:p.step,current,complete:p.step===22,files:displayOrder(p.id,c.puzzles.map(x=>x.id)).map(id=>{const x=c.puzzles.find(p=>p.id===id)!;const status=solved.includes(id)?'solved':id===current?'available':'locked';return {id,title:status==='locked'?'Expediente sellado':x.title,type:status==='locked'?'Reservado':x.type,status};}),evidence:solved.map(id=>{const x=c.puzzles.find(p=>p.id===id)!;return {id,title:x.title,clue:x.clue,letter:x.letter};}),suspects:publicSuspects(solved),hints:JSON.parse(p.hints),...exploration(solved,current,JSON.parse(p.discoveries??'[]'))};
+ return {started:!!p.started,step:p.step,current,complete:p.step===22,files:displayOrder(p.id,c.puzzles.map(x=>x.id)).map(id=>{const x=c.puzzles.find(p=>p.id===id)!;const status=solved.includes(id)?'solved':id===current?'available':'locked';return {id,title:status==='locked'?'Expediente sellado':x.title,type:status==='locked'?'Reservado':x.type,status};}),evidence:solved.map(id=>{const x=c.puzzles.find(p=>p.id===id)!;return {id,title:x.title,clue:x.clue,letter:x.letter};}),suspects:publicSuspects(solved),hints:JSON.parse(p.hints),requirements:current?evidenceRequirements(current,solved,JSON.parse(p.discoveries??'[]')):[],...exploration(solved,current,JSON.parse(p.discoveries??'[]'))};
+}
+function check(puzzle:Puzzle,b:any,requirements:ReturnType<typeof evidenceRequirements>){
+ const missing=requirements.filter(x=>!x.found);
+ if(missing.length)return {correct:false,message:'Falta recuperar: '+missing.map(x=>x.name).join(', ')+'. Explora la mansión o el reverso de los documentos.'};
+ if(requirements.some(x=>!Array.isArray(b.mechanics?.usedEvidence)||!b.mechanics.usedEvidence.includes(x.id)))return {correct:false,message:'Coloca todas las evidencias requeridas en la mesa de investigación.'};
+ if(typeof b.answer!=='string'||b.answer.length>180||!validatePuzzle(puzzle,b.answer,b.interaction,b.mechanics??{}))return {correct:false,message:'La hipótesis o el ejercicio no coincide con las pruebas. Completa todo el desafío y vuelve a intentarlo.'};
+ return {correct:true,clue:puzzle.clue};
 }
 function validateConfig(c:GameConfig){
  assertRoute(c.route,c.puzzles);
  if(JSON.stringify(c.route)!==JSON.stringify(MASTER_ROUTE))throw Error('La ruta maestra de los 22 expedientes está fijada.');
- for(const p of c.puzzles){if(!p.title||!p.intro||!p.document||!p.prompt||!p.clue||!Array.isArray(p.hints)||p.hints.length!==3||p.hints.some(h=>!h))throw Error('Completa todos los campos y las tres pistas de cada expediente.');
+ for(const p of c.puzzles){
+ const base=PUZZLES.find(x=>x.id===p.id)!;
+ // Fixed mechanical data must agree with the tested solution; the author can edit narration, clues and letters.
+ if(['08','09','13'].includes(p.id)&&(['answer','grid','words','languages','languageAnswers','crossword','crosswordSolution'].some(k=>JSON.stringify((p as any)[k])!==JSON.stringify((base as any)[k]))))throw Error('La solución interactiva de '+p.id+' está fijada para evitar conexiones rotas.');
+ if(!p.title||!p.intro||!p.document||!p.prompt||!p.clue||!Array.isArray(p.hints)||p.hints.length!==3||p.hints.some(h=>!h))throw Error('Completa todos los campos y las tres pistas de cada expediente.');
  if(p.options&&!p.options.some(o=>normalize(o)===normalize(p.answer)))throw Error('La respuesta debe estar incluida en las opciones del expediente '+p.id+'.');
  if(p.sequence&&(!p.items||new Set(p.sequence).size!==p.sequence.length||p.sequence.some(x=>!Number.isInteger(x)||x<0||x>=p.items!.length)))throw Error('Secuencia inválida: '+p.id);
  }
@@ -69,8 +89,20 @@ export async function handle(req:Request,env:Runtime,trustedUser?:string){
  if(action.startsWith('admin-')){
   if(!await admin(req,env,uid))return fail('Acceso de autor requerido.',403);
   if(action==='admin-data'&&!isWrite){const players=await db.prepare('SELECT id,step,started,updated FROM game_progress ORDER BY updated DESC').all();return json({config:c,players:players.results,mediaKey:env.ALBUM_MEDIA_KEY});}
+  if((action==='admin-preview'||action==='admin-test')&&isWrite){
+   const b=await body(),idx=c.route.indexOf(b.id);
+   if(idx<0)return fail('Expediente desconocido.');
+   const fixed=c.puzzles.find(x=>x.id===b.id)!;
+   const puzzle=b.puzzle?.id===b.id?{...fixed,...b.puzzle}:fixed;
+   const solved=c.route.slice(0,idx),found=SPOTS.filter(s=>s.requires.every(r=>solved.includes(r))&&(!s.puzzle||c.route.indexOf(s.puzzle)<=idx)).map(s=>s.id).filter(id=>!Array.isArray(b.missing)||!b.missing.includes(id));
+   const simulated={id:'preview',step:idx,started:1,updated:0,hints:'{}',discoveries:JSON.stringify(found)};
+   const model=state(c,simulated);
+   if(action==='admin-preview')return json({puzzle:publicPuzzle(puzzle),state:model,hints:puzzle.hints,answer:puzzle.answer});
+   const checked=check(puzzle,b,model.requirements);
+   return json(checked.correct?{...checked,state:state(c,{...simulated,step:idx+1})}:checked);
+  }
   if(action==='admin-save'&&isWrite){
-   const b=await body() as GameConfig;validateConfig(b);
+   const b=await body() as GameConfig;b.revision=3;validateConfig(b);
    const changed=JSON.stringify(c.route)!==JSON.stringify(b.route);
    if(changed){const existing=await db.prepare('SELECT COUNT(*) AS n FROM game_progress WHERE step>0').first<{n:number}>();if(existing?.n)return fail('Reinicia las partidas antes de cambiar la ruta.',409);}
    await db.prepare('INSERT INTO game_config (id,value) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value').bind('main',JSON.stringify(b)).run();return json({ok:true});
@@ -105,7 +137,7 @@ export async function handle(req:Request,env:Runtime,trustedUser?:string){
  if(action==='answer'&&isWrite){
   const b=await body();if(!p.started||c.route[p.step]!==b.id)return fail('Este expediente no es el siguiente disponible.',403);
   const puzzle=c.puzzles.find(x=>x.id===b.id)!;
-  if(typeof b.answer!=='string'||b.answer.length>180||!validatePuzzle(puzzle,b.answer,b.interaction))return json({correct:false,message:'Esa hipótesis no coincide con las pruebas. Revisa el documento o solicita una pista.'});
+  const checked=check(puzzle,b,evidenceRequirements(puzzle.id,c.route.slice(0,p.step),JSON.parse(p.discoveries??'[]')));if(!checked.correct)return json(checked);
   const r=await db.prepare('UPDATE game_progress SET step=step+1,updated=? WHERE id=? AND step=? AND started=1').bind(Date.now(),uid,p.step).run();
   if(r.meta.changes!==1)return fail('La partida cambió. Actualiza el expediente.',409);
   p=await getProgress(db,uid);return json({correct:true,clue:puzzle.clue,state:state(c,p)});

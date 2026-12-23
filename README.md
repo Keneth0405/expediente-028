@@ -1,9 +1,11 @@
 # EXPEDIENTE 028 — Una historia de amor, mentiras y secretos
-## Versión independiente para Vercel + Supabase
+## Versión 3.0 — Edición cumpleaños · Vercel + Supabase
 
-Este proyecto conserva la estética y el contenido de la experiencia: 22 desafíos, seis sospechosos, carrusel de sobres, seis habitaciones, hallazgos secretos, objetos reutilizables, cartas, sonido ambiental, ilustración de Chimuelo y álbum final con 54 fotos y 25 videos optimizados. Incluye enlaces a los siete regalos anteriores.
+**Si ya instalaste el proyecto anterior, comienza por ACTUALIZACION.md.** No crees nuevas tablas ni vuelvas a subir los medios originales.
 
-La aplicación original de ChatGPT Sites sigue intacta. Este ZIP contiene una nueva instalación: la partida empieza desde cero, sin importar sesiones, credenciales o ediciones guardadas en aquella aplicación.
+Este proyecto conserva la estética y el contenido de la experiencia: 22 desafíos, seis sospechosos, carrusel de sobres, seis habitaciones, hallazgos secretos, objetos reutilizables, cartas, ilustración de Chimuelo y álbum final con 54 fotos y 25 videos optimizados. Incluye enlaces a los siete regalos anteriores.
+
+La aplicación original de ChatGPT Sites sigue intacta. Esta actualización está destinada a la versión de Vercel: conserva la configuración compatible de Supabase y aplica automáticamente la reparación de los expedientes 08, 09 y 13. Los nuevos enlaces personales inician partidas independientes.
 
 ## Antes de comenzar
 
@@ -63,7 +65,7 @@ Sustituye la URL por la de tu propio repositorio. La lista de archivos está pre
 | `SUPABASE_URL` | URL de tu proyecto de Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave secreta de servicio, solo servidor |
 | `SUPABASE_MEDIA_BUCKET` | `expediente-028-privado` |
-| `PLAYER_PASSWORD` | Valor de tu archivo de variables privadas; compártelo solo con Diana |
+| `PLAYER_PASSWORD` | Obsoleta. Se puede dejar como está o eliminar; no se solicita a Diana |
 | `ADMIN_PASSWORD` | Contraseña de autor del archivo privado; no compartir |
 | `SESSION_SECRET` | Secreto de sesión del archivo privado; no compartir |
 | `ALBUM_MEDIA_KEY` | Clave del álbum del archivo privado; no cambiar ni compartir |
@@ -74,11 +76,11 @@ Activa las variables en **Production** (y Preview si deseas probar esas versione
 
 Cuando esté publicado, Vercel te dará una URL.
 
-- **Juego**: `https://TU-PROYECTO.vercel.app/`. Diana debe introducir el valor de PLAYER_PASSWORD. El acceso se guarda durante 30 días y la partida se conserva en Supabase; puede continuar en otro dispositivo con la misma clave. La instalación está preparada para una sola jugadora.
-- **Panel secreto del autor**: `https://TU-PROYECTO.vercel.app/autor`. Introduce ADMIN_PASSWORD, no la clave de Diana. Encontrarás capítulos, respuestas, álbum, previsualización, partida y botón de reinicio. La sesión de autor dura 8 horas.
+- **Juego**: `https://TU-PROYECTO.vercel.app/`. Genera un enlace personal desde /autor > Partidas > Crear enlace para Diana. Diana lo abre directamente sin contraseña. El enlace dura un año, identifica una partida y puede reabrirse en otro dispositivo. El acceso directo a la raíz sin invitación no da acceso a la historia ni al álbum.
+- **Panel secreto del autor**: `https://TU-PROYECTO.vercel.app/autor`. Introduce ADMIN_PASSWORD, la única contraseña solicitada. Encontrarás capítulos, respuestas, álbum, previsualización, partida y botón de reinicio. La sesión de autor dura 8 horas.
 - El orden maestro es fijo para que los objetos y las pistas no queden incongruentes. Puedes consultar todas las respuestas y editar documentos, pistas y cartas desde el panel.
 - Los 79 medios cifrados se abren al completar los 22 desafíos o desde la previsualización autorizada. Usa siempre HTTPS en producción.
-- Se admiten archivos nuevos de hasta 4 MB desde el panel (límite conservador de las funciones de Vercel). Los videos de origen ya están incluidos en el álbum; las nuevas subidas del panel aceptan imágenes y audio, no videos.
+- Se admiten archivos nuevos de hasta 4 MB desde el panel (límite conservador de las funciones de Vercel). Los videos de origen ya están incluidos en el álbum; las nuevas subidas del panel aceptan imágenes, no videos.
 
 ## 5. Prueba en tu computadora (opcional)
 
@@ -109,13 +111,13 @@ Los tests de Node utilizan SQLite en memoria como doble de prueba de las operaci
 ## 6. Comprobación final antes de enviar el regalo
 
 - Accede a la raíz sin clave: debe aparecer la invitación privada.
-- Inicia sesión con la clave de Diana. El estado inicial debe ser 0/22.
+- Desde /autor crea un enlace de prueba, ábrelo en un navegador privado y verifica que no se solicita contraseña. El estado inicial debe ser 0/22.
 - Prueba una respuesta incorrecta, la exploración por habitaciones y un objeto guardado.
 - Accede a /autor sin contraseña: no deben verse las soluciones; verifica también que una sesión de jugadora no permita entrar a la API del autor.
 - Realiza una partida completa en un entorno de prueba desde cero y confirma que el álbum abre únicamente al terminar, muestra 54 fotografías y permite reproducir los 25 videos. Comprueba las siete referencias de regalos.
 - Comprueba el carrusel, la navegación, los acertijos de orden y el álbum en el teléfono de destino.
-- Si jugaste con la partida de Diana, entra a /autor > Partidas > Reiniciar. Confirma que la partida vuelve a cero antes de compartir el enlace.
-- Comparte solo la URL del juego y PLAYER_PASSWORD con Diana. No compartas el vínculo al repositorio, /autor ni el archivo de variables privadas.
+- Usa un enlace de prueba distinto y crea uno nuevo para Diana. También puedes reiniciar una partida desde /autor > Partidas.
+- Crea un enlace NUEVO de invitación para Diana y comparte únicamente ese enlace. No compartas el vínculo al repositorio, /autor ni el archivo de variables privadas.
 
 ## Estructura
 ```
@@ -140,7 +142,7 @@ vercel.json           Configuración de despliegue
 - Las cookies de acceso son HttpOnly, Secure y SameSite=Strict y tienen firma HMAC. No se confía en encabezados de identidad suministrados por el navegador.
 - Las fotos y videos incluidos están cifrados AES-256-GCM con una clave exclusiva de esta versión, distinta de la del sitio original. Una vez autorizado, el navegador descifra la copia para mostrarla. Ninguna solución puede impedir que una persona autorizada capture o conserve recursos que ya puede ver.
 - No reemplaces ALBUM_MEDIA_KEY: los archivos incluidos quedarían ilegibles. Los datos cargados posteriormente se mantienen en el bucket privado de Supabase.
-- Se han verificado el build Next.js, TypeScript, la ruta de 22 etapas, el bloqueo de API y el descifrado de los 79 medios. La disponibilidad del servicio Supabase y de Vercel en tu cuenta requiere completar el despliegue y el checklist anterior. No se incluye ninguna cuenta, instancia ni contraseña de terceros.
+- Se han verificado el build Next.js, TypeScript, la ruta de 22 etapas (incluyendo sopa, francés y crucigrama), los bloqueos por evidencias, las simulaciones de autor, el acceso por invitación, el bloqueo de API y el descifrado de los 79 medios. La prueba visual en un teléfono real y la partida interactiva en producción siguen pendientes. La disponibilidad del servicio Supabase y de Vercel en tu cuenta requiere completar el despliegue y el checklist anterior. No se incluye ninguna cuenta, instancia ni contraseña de terceros.
 
 ### Documentación oficial consultada
 

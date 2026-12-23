@@ -40,3 +40,18 @@ export function exploration(solved:string[],current:string|null,discovered:strin
  const available=(s:Spot)=>s.requires.every(r=>solved.includes(r))&&(!s.puzzle||current===s.puzzle||solved.includes(s.puzzle));
  return {rooms:ROOMS.map(r=>({...r,spots:SPOTS.filter(s=>s.room===r.id&&!s.puzzle).map(s=>({id:s.id,x:s.x,y:s.y,available:available(s),found:discovered.includes(s.id)}))})),documentSpots:SPOTS.filter(s=>s.puzzle&&available(s)).map(s=>({id:s.id,puzzle:s.puzzle,found:discovered.includes(s.id)})),inventory:[...OBJECTS.filter(o=>solved.includes(o.source)),...SPOTS.filter(s=>discovered.includes(s.id))].map(({id,name,icon,detail,targets,source})=>({id,name,icon,detail,targets,source}))};
 }
+
+// Only earlier rewards and currently reachable discoveries can be required.
+export const REQUIRED_EVIDENCE:Record<string,string[]>={
+ '05':['ring','drawer'],'12':['disc','frame'],'15':['hook'],'11':['book','wax'],
+ '16':['dragon','bookmark'],'21':['key','inventory','desk'],'02':['cross','glass'],
+ '07':['clockback'],'09':['dragon'],'17':['clock'],'18':['report'],
+ '14':['report','clock','paper','fold'],'06':['petals'],'19':['key','cross','inventory','clock','lily','seal'],'22':['report','lily','seal']
+};
+export function evidenceRequirements(id:string,solved:string[],discovered:string[]){
+ return (REQUIRED_EVIDENCE[id]??[]).map(key=>{
+ const object=OBJECTS.find(x=>x.id===key),spot=SPOTS.find(x=>x.id===key);
+ const item=(object??spot)!;
+ return {id:key,name:item.name,icon:item.icon,source:item.source,found:object?solved.includes(object.source):discovered.includes(key),puzzle:spot?.puzzle,room:spot?.room};
+ });
+}

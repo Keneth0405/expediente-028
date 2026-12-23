@@ -1,5 +1,5 @@
 // Manifiesto privado; los archivos son ciphertext AES-GCM. No contiene la clave.
-export type ArchiveMedia={id:string;kind:"photo"|"video";caption:string;mime:string;bytes:number};
+export type ArchiveMedia={id:string;kind:"photo"|"video";caption:string;message?:string;mime:string;bytes:number};
 export const ARCHIVE_MEDIA:ArchiveMedia[] = [
   {
     "id": "9f81ca7a-e679-4a6e-85bc-0b8138d6dd49",
