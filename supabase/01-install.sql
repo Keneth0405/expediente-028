@@ -69,6 +69,10 @@ begin
     when 'hints_set' then
       update public.exp028_progress set hints=p_args->>0,updated=(p_args->>1)::bigint where id=p_args->>2;
       get diagnostics affected = row_count;
+    when 'progress_resolve' then
+      update public.exp028_progress set discoveries=p_args->>0,step=step+1,updated=(p_args->>1)::bigint
+        where id=p_args->>2 and step=(p_args->>3)::int and started=1 and step<28;
+      get diagnostics affected = row_count;
     when 'progress_advance' then
       update public.exp028_progress set step=step+1,updated=(p_args->>0)::bigint
         where id=p_args->>1 and step=(p_args->>2)::int and started=1;

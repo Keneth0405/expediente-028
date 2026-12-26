@@ -14,6 +14,7 @@ const OPS:Record<string,string>={
  'UPDATE game_progress SET started=1,updated=? WHERE id=?':'progress_start',
  'UPDATE game_progress SET discoveries=?,updated=? WHERE id=?':'discoveries_set',
  'UPDATE game_progress SET hints=?,updated=? WHERE id=?':'hints_set',
+ 'UPDATE game_progress SET discoveries=?,step=step+1,updated=? WHERE id=? AND step=? AND started=1':'progress_resolve',
  'UPDATE game_progress SET step=step+1,updated=? WHERE id=? AND step=? AND started=1':'progress_advance'
 };
 export function supabaseRuntime(env:NodeJS.ProcessEnv=process.env):Runtime{

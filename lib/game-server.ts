@@ -34,15 +34,23 @@ async function readConfig(db:GameDatabase):Promise<GameConfig>{
 }
 async function getProgress(db:GameDatabase,id:string):Promise<Progress>{return (await db.prepare('SELECT * FROM game_progress WHERE id=?').bind(id).first<Progress>())??{id,step:0,started:0,updated:0,hints:'{}',discoveries:'[]'};}
 async function ensureProgress(db:GameDatabase,id:string){await db.prepare('INSERT OR IGNORE INTO game_progress (id,step,started,updated,hints) VALUES (?,0,0,?,?)').bind(id,Date.now(),'{}').run();}
+// V4 stored only a sequential step. Preserve those chapters on first open.
+function solvedIds(c:GameConfig,p:Progress):string[]{
+ const count=Math.min(p.step,28);
+ try{const raw=JSON.parse(p.discoveries);if(Array.isArray(raw)&&raw.length===count&&new Set(raw).size===count&&raw.every(id=>c.route.includes(id)))return raw;}catch{}
+ return c.route.slice(0,count);
+}
+// A filing order independent of both chronology and the suggested clue trail.
+const CARD_ORDER=['12','04','19','02','25','15','09','23','01','17','28','05','21','08','26','14','03','20','10','27','06','24','11','18','07','22','16','13'];
 function state(c:GameConfig,p:Progress){
- const step=Math.min(p.step,28),solved=c.route.slice(0,step);
+ const step=Math.min(p.step,28),solved=solvedIds(c,p);
  return {draftScope:p.id,started:!!p.started,step,current:step===0?c.route[0]:null,complete:p.step===29,readyForAccusation:step===28&&p.step===28,
- files:[...c.puzzles].sort((a,b)=>a.id.localeCompare(b.id)).map(x=>({id:x.id,title:x.title,status:solved.includes(x.id)?'solved':step===0&&x.id===c.route[0]?'available':'unvisited'})),
+ files:CARD_ORDER.map(id=>{const x=c.puzzles.find(q=>q.id===id)!;return {id,title:x.title,type:x.type,image:x.images?.[0]?.src,status:solved.includes(id)?'solved':'available'};}),
  evidence:solved.map(id=>{const x=c.puzzles.find(p=>p.id===id)!;return {id,title:x.title,clue:x.clue,token:x.answer};}),
  suspects:publicSuspects(solved),hints:JSON.parse(p.hints),requirements:[]};
 }
 function check(puzzle:Puzzle,b:any){
- if(typeof b.answer!=='string'||b.answer.length>180||!validatePuzzle(puzzle,b.answer,b.interaction,b.mechanics??{}))return {correct:false,message:'La clave o la resolución completa no coincide. Revisa los documentos y los resultados intermedios; ninguna parte se valida por separado.'};
+ if(typeof b.answer!=='string'||b.answer.length>180||!validatePuzzle(puzzle,b.answer))return {correct:false,message:'La palabra de paso no coincide. Revisa el documento, las pistas y el resultado final.'};
  return {correct:true,clue:puzzle.clue,token:puzzle.answer};
 }
 function validateConfig(c:GameConfig){
@@ -114,19 +122,19 @@ export async function handle(req:Request,env:Runtime,trustedUser?:string){
  if(action==='start'&&isWrite){await ensureProgress(db,playerId);await db.prepare('UPDATE game_progress SET started=1,updated=? WHERE id=?').bind(Date.now(),playerId).run();return json(state(c,await getProgress(db,playerId)));}
  if(action==='puzzle'&&!isWrite){
   const id=url.searchParams.get('id')??'',index=c.route.indexOf(id);
-  if(!p.started||index<0||index>p.step)return fail('Esta estancia no corresponde a la pista actual. Revisa el significado de tu clave y vuelve a intentarlo.',403);
-  const puzzle=c.puzzles.find(x=>x.id===id)!;return json({puzzle:publicPuzzle(puzzle),solved:index<p.step,clue:index<p.step?puzzle.clue:undefined,token:index<p.step?puzzle.answer:undefined,shownHints:puzzle.hints.slice(0,JSON.parse(p.hints)[id]??0)});
+  if(!p.started||index<0)return fail('Expediente no disponible.',403);
+  const puzzle=c.puzzles.find(x=>x.id===id)!,solved=solvedIds(c,p).includes(id);return json({puzzle:publicPuzzle(puzzle),solved,clue:solved?puzzle.clue:undefined,token:solved?puzzle.answer:undefined,shownHints:puzzle.hints.slice(0,JSON.parse(p.hints)[id]??0)});
  }
  if(action==='hint'&&isWrite){
-  const b=await body(),index=c.route.indexOf(b.id);if(!p.started||index<0||index>p.step)return fail('Expediente bloqueado.',403);
+  const b=await body(),index=c.route.indexOf(b.id);if(!p.started||index<0)return fail('Expediente no disponible.',403);
   const puzzle=c.puzzles.find(x=>x.id===b.id)!;const used=JSON.parse(p.hints);const next=Math.min(3,(used[b.id]??0)+1);used[b.id]=next;
   await db.prepare('UPDATE game_progress SET hints=?,updated=? WHERE id=?').bind(JSON.stringify(used),Date.now(),playerId).run();return json({level:next,hints:puzzle.hints.slice(0,next)});
  }
  if(action==='answer'&&isWrite){
-  const b=await body();if(!p.started||c.route[p.step]!==b.id)return fail('Este expediente no es el siguiente disponible.',403);
+  const b=await body();const solved=solvedIds(c,p);if(!p.started||!c.route.includes(b.id)||solved.includes(b.id)||p.step>=28)return fail('Este expediente ya está archivado o no está disponible.',403);
   const puzzle=c.puzzles.find(x=>x.id===b.id)!;
   const checked=check(puzzle,b);if(!checked.correct)return json(checked);
-  const r=await db.prepare('UPDATE game_progress SET step=step+1,updated=? WHERE id=? AND step=? AND started=1').bind(Date.now(),playerId,p.step).run();
+  const r=await db.prepare('UPDATE game_progress SET discoveries=?,step=step+1,updated=? WHERE id=? AND step=? AND started=1').bind(JSON.stringify([...solved,b.id]),Date.now(),playerId,p.step).run();
   if(r.meta.changes!==1)return fail('La partida cambió. Actualiza el expediente.',409);
   p=await getProgress(db,playerId);return json({...checked,state:state(c,p)});
  }
@@ -148,7 +156,7 @@ export async function handle(req:Request,env:Runtime,trustedUser?:string){
   const author=await admin(req,env,uid);
   const inAlbum=c.album.photos.some(x=>x.key===key)||c.album.music.some(x=>x.key===key);
   const puzzleIndex=c.route.findIndex(id=>c.puzzles.find(x=>x.id===id)?.media===key);
-  if(!author&&!(p.step===29&&inAlbum)&&!(p.started&&puzzleIndex>=0&&puzzleIndex<=p.step))return fail('Archivo privado.',403);
+  if(!author&&!(p.step===29&&inAlbum)&&!(p.started&&puzzleIndex>=0))return fail('Archivo privado.',403);
   const obj=await env.BUCKET?.get(key);if(!obj)return fail('Archivo no encontrado.',404);
   return new Response(obj.body,{headers:{'Content-Type':obj.httpMetadata?.contentType??'application/octet-stream','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  }

@@ -1471,11 +1471,9 @@ export function assertRoute(route:string[],puzzles:Puzzle[]){
  if(JSON.stringify(route)!==JSON.stringify(MASTER_ROUTE))throw Error('La ruta narrativa debe conservar su orden: las pistas dependen de él.');
  const answers=puzzles.map(p=>compact(p.answer));if(answers.some(a=>!a)||new Set(answers).size!==28)throw Error('Cada clave debe ser única.');
 }
-export function validatePuzzle(p:Puzzle,answer:string,interaction?:number[],mechanics:{values?:unknown}={}){
- if(typeof answer!=='string'||compact(answer)!==compact(p.answer))return false;
- const submitted=(p.mechanic.kind==='order'||p.mechanic.kind==='jigsaw')?interaction:mechanics.values;
- if(!Array.isArray(submitted)||submitted.length!==p.solution.length)return false;
- return p.solution.every((v,i)=>typeof v==='number'?submitted[i]===v:typeof submitted[i]==='string'&&compact(submitted[i])===compact(v));
+/** Only the final key is submitted. Intermediate work remains optional scratch work. */
+export function validatePuzzle(p:Puzzle,answer:string,_interaction?:number[],_mechanics:{values?:unknown}={}){
+ return typeof answer==='string'&&compact(answer)===compact(p.answer);
 }
 export function publicPuzzle(p:Puzzle){const {answer,hints,solution,clue,sequence,...safe}=p;return safe;}
 export function publicSuspects(solved:string[]){
