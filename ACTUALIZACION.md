@@ -1,29 +1,36 @@
-# Expediente 028 — Actualización 4.0: En todas mis páginas
+# Actualizar Expediente 028 — versión 5.0
+## Importante: antes de compartir la invitación con Diana
 
-## Instalar en el proyecto de Vercel existente
+Esta es una copia nueva del proyecto Next.js existente, no un despliegue realizado en tu cuenta. Conserva el álbum de cumpleaños: su código, diseño, mensajes, 54 fotos, 25 videos, miniaturas cifradas, enlaces y configuraciones personalizadas. No cambies la clave original de cifrado.
 
-1. Haz una copia de seguridad del repositorio de GitHub o crea una rama antes de reemplazar archivos.
-2. Descomprime la actualización y copia su contenido directamente en la raíz del repositorio, combinando las carpetas y reemplazando los archivos con el mismo nombre.
-3. **No elimines la carpeta public ni los archivos .bin que ya existían.** La versión ligera incluye 25 nuevas miniaturas cifradas con nombres terminados en -poster.bin dentro de public/recuerdos-cifrados. Sube también estos nuevos archivos; los 79 archivos originales permanecen intactos.
-4. Haz commit y deja que Vercel despliegue la versión nueva. No vuelvas a ejecutar el SQL ni cambies las variables de entorno, especialmente ALBUM_MEDIA_KEY. No compartas las claves ni conviertas el repositorio en público.
-5. Abre /autor y selecciona Álbum privado > Previsualizar álbum completo. Se abre exactamente el mismo libro que vera Diana, a pantalla completa. El botón de salida es exclusivo de la vista de autor. Revisa tanto escritorio como móvil.
-6. Puedes editar título, subtítulo, nombres, portada, dedicatoria, fecha real de inicio de la relación (opcional), cartas, mensajes de cada foto y video, razones de amor, flores, estrellas, planes de citas y vales. Guarda los cambios. Si indicas la fecha real de inicio, el libro calcula los días juntos; si no, presenta un texto romántico sin inventar una fecha.
-7. Para probar la experiencia de juego completa, crea un enlace privado de prueba desde Partidas y resuelve los desafíos. Después de cerrar el último caso, se abre directamente la portada del regalo. Si entras nuevamente después de completar la investigación, el libro se abre directamente, sin interfaz de investigación.
-8. Crea otra invitación única para Diana cuando termines las pruebas. Ella la abre sin contraseña. El álbum solo es accesible después de completar el juego o desde el panel del autor autenticado.
+### 1. Respalda tu proyecto
+- Conserva el repositorio anterior y las variables que ya utilizas en Vercel.
+- Si tenías cambios privados posteriores en el repositorio que no aparecen en el ZIP enviado, revisa el diff antes de sustituir archivos.
+- Mantén el repositorio de código **privado**; el panel de autor y el código incluyen las soluciones.
 
-## Qué cambió
+### 2. Migración obligatoria en Supabase
+Si el proyecto ya funcionaba con la versión anterior, entra al SQL Editor del mismo proyecto y ejecuta el archivo `supabase/02-migracion-28.sql`. Solo amplía la restricción de pasos de 22 a 29 (28 desafíos y la acusación final).
 
-- Un libro romántico independiente, con portada de tela rosa y burdeos, una fotografía auténtica, corazones flotantes, encuadernación y animaciones de cambio de página.
-- 37 páginas iniciales, con índice, búsqueda, navegación por botones, teclado, barra de páginas y gesto horizontal en móvil. Dos páginas en escritorio y una por vez en móvil.
-- Fotos reales organizadas en nueve cuadrículas, carrusel destacado y tira fotográfica interactiva. Las 54 fotografías tienen mensajes distintos, editables.
-- Los 25 videos tienen miniaturas extraídas de los videos y cifradas con la clave original; se abren en un reproductor con su mensaje.
-- Pastel interactivo con velitas y celebración, cartas emergentes, estadísticas, doce razones de amor, mensajes para rascar e iluminar, flores y estrellas de deseos, ruleta de citas, vales, planes futuros, cronología, enlaces a regalos anteriores, cápsula del tiempo descargable y último sobre romántico.
-- Sin música ni elementos de misterio dentro del álbum. Las cartas de expedientes siguen existiendo en el juego, pero el libro nuevo contiene sus propias cartas de cumpleaños.
-- Los textos predeterminados anteriores de cumpleaños y mensajes de fotografías se sustituyen automáticamente por los nuevos. Si editaste contenidos personales, se conservan; revisa tus cartas personalizadas para confirmar que no mencionen el juego.
-- La cápsula del tiempo se descarga como archivo de texto local. No guarda lo que Diana escriba en Supabase.
+No elimina tablas, archivos, progreso anterior, configuraciones ni datos del álbum. La edición 5 utiliza un espacio de progreso nuevo por invitación para que una partida antigua jamás desbloquee capítulos de una investigación distinta. Puedes volver a utilizar tu enlace privado, pero la nueva investigación comenzará desde cero. Para una instalación nueva, basta con ejecutar `supabase/01-install.sql`.
 
-## Verificación
+### 3. Sustituye el código
+1. Descomprime la carpeta `expediente-028-diana`.
+2. Copia su contenido al repositorio privado de Next.js, aplicando también las bajas de archivos antiguos si usas Git. No subas el ZIP ni archivos de credenciales.
+3. Asegúrate de conservar en Vercel exactamente tus valores de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `ALBUM_MEDIA_KEY` y, si lo utilizabas, `SUPABASE_MEDIA_BUCKET`. **La clave de álbum debe ser la misma que en la instalación original**.
+4. Sube los cambios y deja que Vercel genere un nuevo despliegue con Node 22 y `npm ci`.
+5. Entra a `/autor`, verifica los 28 capítulos y sus pruebas privadas. Crea una invitación nueva de prueba y recorre el juego.
 
-Se probaron la secuencia completa de 22 desafíos, bloqueo del álbum, autenticación de autor/invitación, cobertura de todas las páginas y archivos, navegación lógica y compilación Next.js. Las 25 miniaturas nuevas se autenticaron después de cifrarlas con la clave original. Queda pendiente la prueba visual y táctil en el teléfono de Diana y el despliegue real en tu proyecto Vercel.
+### 4. Prueba previa a la invitación real
+- Abre el enlace personal de prueba en incógnito; al comenzar aparece el capítulo 12.
+- Comprueba que una clave correcta sin ejercicio completo no se acepta.
+- Resuelve una etapa y asegúrate de que el índice no ilumina ni identifica la siguiente estancia.
+- Revisa el cuaderno sin perder el borrador del acertijo; vuelve a leer el testamento.
+- Verifica la acusación, la felicitación y el botón «Obtén tu regalo».
+- Revisa en tu despliegue real las fotografías, videos y enlaces originales del álbum. Solo el servidor autorizado puede entregar la clave de medios.
+- Crea una invitación nueva para Diana. Comparte solamente el enlace personal, no el repositorio ni `/autor`.
 
-El diseño es original y se inspira en la idea de álbum interactivo de DearYou sin utilizar sus imágenes, código, textos o interfaz exacta.
+### Qué se conserva y qué cambia
+- Estética oscura de la mansión, personajes, nombre de la víctima, panel de autor, acceso por enlace privado, progreso guardado y álbum original.
+- 28 etapas, índice de capítulos desordenados, acertijos multietapa, pistas recuperables, un único culpable y reunión final.
+- Configuración personalizada anterior del álbum: se mantiene. Los desafíos personalizados anteriores se sustituyen por los nuevos; el progreso de la investigación anterior queda separado.
+- Fotografías nuevas de referencia en `public/evidencias/`, con fuentes en CREDITOS.md.

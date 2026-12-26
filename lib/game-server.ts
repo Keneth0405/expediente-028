@@ -1,13 +1,14 @@
-import {MASTER_ROUTE,PUZZLES,DEFAULT_ALBUM,assertRoute,normalize,validatePuzzle,publicPuzzle,publicSuspects,type Puzzle} from './case-data.ts';
-import {STORY,EXPANDED_FINAL,EXPANDED_LAST,GIFTS} from './story.ts';
+import {MASTER_ROUTE,PUZZLES,DEFAULT_ALBUM,assertRoute,normalize,validatePuzzle,publicPuzzle,publicSuspects,validAccusation,CULPRIT,type Puzzle} from './case-data.ts';
+import {STORY,GIFTS} from './story.ts';
 import {ARCHIVE_MEDIA,type ArchiveMedia} from './archive-media.ts';
-import {exploration,SPOTS,evidenceRequirements} from './exploration.ts';
 import {BIRTHDAY_LETTERS,birthdayMessage} from './birthday.ts';
 import {ALBUM_FINAL_LETTER,ALBUM_LAST_LETTER,ALBUM_BIRTHDAY_LETTERS,ALBUM_PHOTO_MESSAGES,DEFAULT_BOOK,type BookSettings} from './album-content.ts';
 import type {Runtime,GameDatabase} from './runtime-types.ts';
-type GameConfig={revision?:number;route:string[];puzzles:Puzzle[];album:typeof DEFAULT_ALBUM & {archive:ArchiveMedia[];gifts:typeof GIFTS;birthdayLetters:typeof BIRTHDAY_LETTERS;book?:BookSettings}};
+type GameConfig={revision?:number;legacyLetters?:{title:string;text:string}[];route:string[];puzzles:Puzzle[];album:typeof DEFAULT_ALBUM & {archive:ArchiveMedia[];gifts:typeof GIFTS;birthdayLetters:typeof BIRTHDAY_LETTERS;book?:BookSettings}};
 type Progress={id:string;step:number;started:number;updated:number;hints:string;discoveries:string};
-const defaults=():GameConfig=>({revision:3,route:[...MASTER_ROUTE],puzzles:PUZZLES.map(p=>({...structuredClone(p),...STORY[p.id]})),album:{...structuredClone(DEFAULT_ALBUM),archive:ARCHIVE_MEDIA.map((a,i)=>({...a,message:a.kind==='photo'?ALBUM_PHOTO_MESSAGES[i]??birthdayMessage(i):'Un instante que podemos volver a vivir juntos.'})),gifts:GIFTS,birthdayLetters:ALBUM_BIRTHDAY_LETTERS,book:structuredClone(DEFAULT_BOOK),finalLetter:ALBUM_FINAL_LETTER,lastLetter:ALBUM_LAST_LETTER,timeline:[{date:'Los primeros meses',text:'Cartas, flores y pequeños detalles que celebran lo nuestro.'},{date:'Seis meses',text:'Un rincón para guardar cartas y recuerdos.'},{date:'Ocho meses',text:'Un rompecabezas para seguir construyendo juntos.'},{date:'Primer aniversario',text:'Una carta sobre elegirnos y crecer juntos.'}]}});
+const legacyTitles={"01": "La primera carta", "05": "Las cosas que guardamos", "12": "La mentira perfecta", "15": "El registro de las llaves", "20": "El inventario de los recuerdos", "03": "Seis personas, seis mentiras", "04": "La última voluntad", "08": "Las palabras que olvidamos", "11": "El guardián de los recuerdos", "16": "El archivo olvidado", "21": "El asesino", "02": "La habitación que no debía abrirse", "07": "Las 11:28", "09": "La biblioteca", "13": "El nombre detrás de la tinta", "17": "La firma del doctor", "18": "El último testimonio", "10": "Una carta que no era para él", "14": "Dos verdades", "06": "El jardín de los secretos", "19": "La reconstrucción", "22": "El segundo responsable"} as Record<string,string>;
+const legacyLetters=['01','05','12','15','20','03','04','08','11','16','21','02','07','09','13','17','18','10','14','06','19','22'].filter(id=>STORY[id]?.letter).map(id=>({title:legacyTitles[id],text:STORY[id].letter}));
+const defaults=():GameConfig=>({revision:4,route:[...MASTER_ROUTE],puzzles:structuredClone(PUZZLES),legacyLetters,album:{...structuredClone(DEFAULT_ALBUM),archive:ARCHIVE_MEDIA.map((a,i)=>({...a,message:a.kind==='photo'?ALBUM_PHOTO_MESSAGES[i]??birthdayMessage(i):'Un instante que podemos volver a vivir juntos.'})),gifts:GIFTS,birthdayLetters:ALBUM_BIRTHDAY_LETTERS,book:structuredClone(DEFAULT_BOOK),finalLetter:ALBUM_FINAL_LETTER,lastLetter:ALBUM_LAST_LETTER,timeline:[{date:'Los primeros meses',text:'Cartas, flores y pequeños detalles que celebran lo nuestro.'},{date:'Seis meses',text:'Un rincón para guardar cartas y recuerdos.'},{date:'Ocho meses',text:'Un rompecabezas para seguir construyendo juntos.'},{date:'Primer aniversario',text:'Una carta sobre elegirnos y crecer juntos.'}]}});
 const json=(body:unknown,status=200,headers:Record<string,string>={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...headers}});
 const fail=(error:string,status=400)=>json({error},status);
 const bytes=(s:string)=>new TextEncoder().encode(s);
@@ -24,39 +25,32 @@ async function admin(req:Request,env:Runtime,userId:string){
 async function readConfig(db:GameDatabase):Promise<GameConfig>{
  const r=await db.prepare('SELECT value FROM game_config WHERE id=?').bind('main').first<{value:string}>(),d=defaults();if(!r)return d;
  const old=JSON.parse(r.value) as GameConfig;
- return {...d,...old,revision:3,puzzles:old.puzzles.map(p=>{
- const base=d.puzzles.find(x=>x.id===p.id)!;
- const repaired=['08','09','13'].includes(p.id)&&old.revision!==3;
- return {...p,story:p.story??base.story,letter:p.letter===PUZZLES.find(x=>x.id===p.id)?.letter?base.letter:p.letter??base.letter,...(repaired?{type:base.type,document:base.document,prompt:base.prompt,answer:base.answer,hints:base.hints,grid:base.grid,words:base.words,languages:base.languages,languageAnswers:base.languageAnswers,crossword:base.crossword,crosswordSolution:base.crosswordSolution}: {})};
- }),album:{...d.album,...old.album,archive:(old.album.archive??d.album.archive).map((a,i)=>({...a,message:(!a.message||a.message===birthdayMessage(i))?(d.album.archive.find(x=>x.id===a.id)?.message??'Un recuerdo muy especial.'):a.message})),gifts:old.album.gifts??d.album.gifts,birthdayLetters:old.album.birthdayLetters?(old.album.birthdayLetters.map(l=>{const i=BIRTHDAY_LETTERS.findIndex(x=>x.title===l.title&&x.text===l.text);return i>=0?ALBUM_BIRTHDAY_LETTERS[i]:l;})):d.album.birthdayLetters,book:{...DEFAULT_BOOK,...old.album.book},finalLetter:(old.album.finalLetter===DEFAULT_ALBUM.finalLetter||old.album.finalLetter===EXPANDED_FINAL)?d.album.finalLetter:old.album.finalLetter,lastLetter:(old.album.lastLetter===DEFAULT_ALBUM.lastLetter||old.album.lastLetter===EXPANDED_LAST)?d.album.lastLetter:old.album.lastLetter,timeline:old.album.timeline.length?old.album.timeline:d.album.timeline}};
+ const oldAlbum=old.album;
+ if(old.revision===4)return {...d,...old,album:{...d.album,...oldAlbum}};
+ // New investigation is intentionally independent of the original 22-chapter save.
+ // Preserve all customized album content and original collected romantic letters.
+ return {...d,legacyLetters:old.puzzles?.filter(p=>p.letter).map(p=>({title:p.title,text:p.letter!}))??d.legacyLetters,album:{...d.album,...oldAlbum}};
+
 }
 async function getProgress(db:GameDatabase,id:string):Promise<Progress>{return (await db.prepare('SELECT * FROM game_progress WHERE id=?').bind(id).first<Progress>())??{id,step:0,started:0,updated:0,hints:'{}',discoveries:'[]'};}
 async function ensureProgress(db:GameDatabase,id:string){await db.prepare('INSERT OR IGNORE INTO game_progress (id,step,started,updated,hints) VALUES (?,0,0,?,?)').bind(id,Date.now(),'{}').run();}
-function displayOrder(id:string,ids:string[]){
- let hash=2166136261;for(const c of id)hash=Math.imul(hash^c.charCodeAt(0),16777619);
- const shuffled=[...ids].sort();for(let i=shuffled.length-1;i>0;i--){hash=(Math.imul(hash,1664525)+1013904223)>>>0;let j=hash%(i+1);[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}return shuffled;
-}
 function state(c:GameConfig,p:Progress){
- const solved=c.route.slice(0,p.step),current=c.route[p.step]??null;
- return {started:!!p.started,step:p.step,current,complete:p.step===22,files:displayOrder(p.id,c.puzzles.map(x=>x.id)).map(id=>{const x=c.puzzles.find(p=>p.id===id)!;const status=solved.includes(id)?'solved':id===current?'available':'locked';return {id,title:status==='locked'?'Expediente sellado':x.title,type:status==='locked'?'Reservado':x.type,status};}),evidence:solved.map(id=>{const x=c.puzzles.find(p=>p.id===id)!;return {id,title:x.title,clue:x.clue,letter:x.letter};}),suspects:publicSuspects(solved),hints:JSON.parse(p.hints),requirements:current?evidenceRequirements(current,solved,JSON.parse(p.discoveries??'[]')):[],...exploration(solved,current,JSON.parse(p.discoveries??'[]'))};
+ const step=Math.min(p.step,28),solved=c.route.slice(0,step);
+ return {draftScope:p.id,started:!!p.started,step,current:step===0?c.route[0]:null,complete:p.step===29,readyForAccusation:step===28&&p.step===28,
+ files:[...c.puzzles].sort((a,b)=>a.id.localeCompare(b.id)).map(x=>({id:x.id,title:x.title,status:solved.includes(x.id)?'solved':step===0&&x.id===c.route[0]?'available':'unvisited'})),
+ evidence:solved.map(id=>{const x=c.puzzles.find(p=>p.id===id)!;return {id,title:x.title,clue:x.clue,token:x.answer};}),
+ suspects:publicSuspects(solved),hints:JSON.parse(p.hints),requirements:[]};
 }
-function check(puzzle:Puzzle,b:any,requirements:ReturnType<typeof evidenceRequirements>){
- const missing=requirements.filter(x=>!x.found);
- if(missing.length)return {correct:false,message:'Falta recuperar: '+missing.map(x=>x.name).join(', ')+'. Explora la mansión o el reverso de los documentos.'};
- if(requirements.some(x=>!Array.isArray(b.mechanics?.usedEvidence)||!b.mechanics.usedEvidence.includes(x.id)))return {correct:false,message:'Coloca todas las evidencias requeridas en la mesa de investigación.'};
- if(typeof b.answer!=='string'||b.answer.length>180||!validatePuzzle(puzzle,b.answer,b.interaction,b.mechanics??{}))return {correct:false,message:'La hipótesis o el ejercicio no coincide con las pruebas. Completa todo el desafío y vuelve a intentarlo.'};
- return {correct:true,clue:puzzle.clue};
+function check(puzzle:Puzzle,b:any){
+ if(typeof b.answer!=='string'||b.answer.length>180||!validatePuzzle(puzzle,b.answer,b.interaction,b.mechanics??{}))return {correct:false,message:'La clave o la resolución completa no coincide. Revisa los documentos y los resultados intermedios; ninguna parte se valida por separado.'};
+ return {correct:true,clue:puzzle.clue,token:puzzle.answer};
 }
 function validateConfig(c:GameConfig){
  assertRoute(c.route,c.puzzles);
- if(JSON.stringify(c.route)!==JSON.stringify(MASTER_ROUTE))throw Error('La ruta maestra de los 22 expedientes está fijada.');
  for(const p of c.puzzles){
  const base=PUZZLES.find(x=>x.id===p.id)!;
- // Fixed mechanical data must agree with the tested solution; the author can edit narration, clues and letters.
- if(['08','09','13'].includes(p.id)&&(['answer','grid','words','languages','languageAnswers','crossword','crosswordSolution'].some(k=>JSON.stringify((p as any)[k])!==JSON.stringify((base as any)[k]))))throw Error('La solución interactiva de '+p.id+' está fijada para evitar conexiones rotas.');
- if(!p.title||!p.intro||!p.document||!p.prompt||!p.clue||!Array.isArray(p.hints)||p.hints.length!==3||p.hints.some(h=>!h))throw Error('Completa todos los campos y las tres pistas de cada expediente.');
- if(p.options&&!p.options.some(o=>normalize(o)===normalize(p.answer)))throw Error('La respuesta debe estar incluida en las opciones del expediente '+p.id+'.');
- if(p.sequence&&(!p.items||new Set(p.sequence).size!==p.sequence.length||p.sequence.some(x=>!Number.isInteger(x)||x<0||x>=p.items!.length)))throw Error('Secuencia inválida: '+p.id);
+ if(['answer','solution','mechanic','title'].some(k=>JSON.stringify((p as any)[k])!==JSON.stringify((base as any)[k])))throw Error('La mecánica, el título y la clave de '+p.id+' se mantienen fijos para proteger la ruta.');
+ if(!p.intro||!p.document||!p.prompt||!p.clue||!Array.isArray(p.hints)||p.hints.length!==3||p.hints.some(h=>!h))throw Error('Completa todos los campos y las tres pistas de cada capítulo.');
  }
  if(!c.album||!Array.isArray(c.album.photos)||!Array.isArray(c.album.letters)||!Array.isArray(c.album.music)||!Array.isArray(c.album.timeline)||typeof c.album.finalLetter!=='string'||typeof c.album.lastLetter!=='string')throw Error('Álbum inválido.');
  if(c.album.book){const b=c.album.book;if(![b.title,b.subtitle,b.recipient,b.from,b.dedication,b.startDate,b.coverPhotoId].every(x=>typeof x==='string')||!b.title.trim()||!b.recipient.trim()||!b.from.trim()||(b.startDate&&!/^\d{4}-\d{2}-\d{2}$/.test(b.startDate)))throw Error('Completa los datos del libro.');for(const k of ['reasons','wishes','openWhen','dates','coupons'] as const){if(!Array.isArray(b[k])||!b[k].length||b[k].length>24||b[k].some(n=>typeof n.title!=='string'||typeof n.text!=='string'))throw Error('Revisa las tarjetas de '+k+'.');}}
@@ -72,7 +66,7 @@ export async function handle(req:Request,env:Runtime,trustedUser?:string){
  // Same-origin checks protect private mutations; the auth cookie is additionally SameSite=Strict.
  if(isWrite && req.headers.get('origin') && req.headers.get('origin')!==url.origin)return fail('Origen no permitido.',403);
  try{
- const c=await readConfig(db);let p=await getProgress(db,uid);
+ const c=await readConfig(db);const playerId=uid+'-v4';let p=await getProgress(db,playerId);
  const body=async()=>await req.json() as any;
  if(action==='admin-login'&&isWrite){
   if(!env.ADMIN_PASSWORD||!env.SESSION_SECRET)return fail('El autor debe configurar las credenciales privadas antes de entrar.',503);
@@ -90,21 +84,20 @@ export async function handle(req:Request,env:Runtime,trustedUser?:string){
  if(action==='admin-logout'&&isWrite)return json({ok:true},200,{'Set-Cookie':'exp028_admin=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0'});
  if(action.startsWith('admin-')){
   if(!await admin(req,env,uid))return fail('Acceso de autor requerido.',403);
-  if(action==='admin-data'&&!isWrite){const players=await db.prepare('SELECT id,step,started,updated FROM game_progress ORDER BY updated DESC').all();return json({config:c,players:players.results,mediaKey:env.ALBUM_MEDIA_KEY});}
+  if(action==='admin-data'&&!isWrite){const players=await db.prepare('SELECT id,step,started,updated FROM game_progress ORDER BY updated DESC').all();return json({config:c,players:players.results.filter((x:any)=>x.id.endsWith('-v4')),mediaKey:env.ALBUM_MEDIA_KEY});}
   if((action==='admin-preview'||action==='admin-test')&&isWrite){
    const b=await body(),idx=c.route.indexOf(b.id);
    if(idx<0)return fail('Expediente desconocido.');
    const fixed=c.puzzles.find(x=>x.id===b.id)!;
    const puzzle=b.puzzle?.id===b.id?{...fixed,...b.puzzle}:fixed;
-   const solved=c.route.slice(0,idx),found=SPOTS.filter(s=>s.requires.every(r=>solved.includes(r))&&(!s.puzzle||c.route.indexOf(s.puzzle)<=idx)).map(s=>s.id).filter(id=>!Array.isArray(b.missing)||!b.missing.includes(id));
-   const simulated={id:'preview',step:idx,started:1,updated:0,hints:'{}',discoveries:JSON.stringify(found)};
+   const simulated={id:'preview',step:idx,started:1,updated:0,hints:'{}',discoveries:'[]'};
    const model=state(c,simulated);
    if(action==='admin-preview')return json({puzzle:publicPuzzle(puzzle),state:model,hints:puzzle.hints,answer:puzzle.answer});
-   const checked=check(puzzle,b,model.requirements);
+   const checked=check(puzzle,b);
    return json(checked.correct?{...checked,state:state(c,{...simulated,step:idx+1})}:checked);
   }
   if(action==='admin-save'&&isWrite){
-   const b=await body() as GameConfig;b.revision=3;validateConfig(b);
+   const b=await body() as GameConfig;b.revision=4;validateConfig(b);
    const changed=JSON.stringify(c.route)!==JSON.stringify(b.route);
    if(changed){const existing=await db.prepare('SELECT COUNT(*) AS n FROM game_progress WHERE step>0').first<{n:number}>();if(existing?.n)return fail('Reinicia las partidas antes de cambiar la ruta.',409);}
    await db.prepare('INSERT INTO game_config (id,value) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value').bind('main',JSON.stringify(b)).run();return json({ok:true});
@@ -118,35 +111,36 @@ export async function handle(req:Request,env:Runtime,trustedUser?:string){
   return fail('Operación desconocida.',404);
  }
  if(action==='state'&&!isWrite)return json(state(c,p));
- if(action==='start'&&isWrite){await ensureProgress(db,uid);await db.prepare('UPDATE game_progress SET started=1,updated=? WHERE id=?').bind(Date.now(),uid).run();return json(state(c,await getProgress(db,uid)));}
+ if(action==='start'&&isWrite){await ensureProgress(db,playerId);await db.prepare('UPDATE game_progress SET started=1,updated=? WHERE id=?').bind(Date.now(),playerId).run();return json(state(c,await getProgress(db,playerId)));}
  if(action==='puzzle'&&!isWrite){
   const id=url.searchParams.get('id')??'',index=c.route.indexOf(id);
-  if(!p.started||index<0||index>p.step)return fail('Este expediente sigue sellado.',403);
-  const puzzle=c.puzzles.find(x=>x.id===id)!;return json({puzzle:publicPuzzle(puzzle),solved:index<p.step,clue:index<p.step?puzzle.clue:undefined});
- }
- if(action==='discover'&&isWrite){
- const b=await body(),spot=SPOTS.find(s=>s.id===b.id),solved=c.route.slice(0,p.step);
- if(!p.started||!spot||!spot.requires.every(r=>solved.includes(r))||(spot.puzzle&&c.route.indexOf(spot.puzzle)>p.step))return fail('Todavía no puedes abrir este escondite.',403);
- const found=JSON.parse(p.discoveries??'[]') as string[];
- if(!found.includes(spot.id)){found.push(spot.id);await db.prepare('UPDATE game_progress SET discoveries=?,updated=? WHERE id=?').bind(JSON.stringify(found),Date.now(),uid).run();}
- return json({state:state(c,await getProgress(db,uid)),item:{id:spot.id,name:spot.name,icon:spot.icon,detail:spot.detail,source:spot.source,targets:spot.targets}});
+  if(!p.started||index<0||index>p.step)return fail('Esta estancia no corresponde a la pista actual. Revisa el significado de tu clave y vuelve a intentarlo.',403);
+  const puzzle=c.puzzles.find(x=>x.id===id)!;return json({puzzle:publicPuzzle(puzzle),solved:index<p.step,clue:index<p.step?puzzle.clue:undefined,token:index<p.step?puzzle.answer:undefined,shownHints:puzzle.hints.slice(0,JSON.parse(p.hints)[id]??0)});
  }
  if(action==='hint'&&isWrite){
   const b=await body(),index=c.route.indexOf(b.id);if(!p.started||index<0||index>p.step)return fail('Expediente bloqueado.',403);
   const puzzle=c.puzzles.find(x=>x.id===b.id)!;const used=JSON.parse(p.hints);const next=Math.min(3,(used[b.id]??0)+1);used[b.id]=next;
-  await db.prepare('UPDATE game_progress SET hints=?,updated=? WHERE id=?').bind(JSON.stringify(used),Date.now(),uid).run();return json({level:next,hints:puzzle.hints.slice(0,next)});
+  await db.prepare('UPDATE game_progress SET hints=?,updated=? WHERE id=?').bind(JSON.stringify(used),Date.now(),playerId).run();return json({level:next,hints:puzzle.hints.slice(0,next)});
  }
  if(action==='answer'&&isWrite){
   const b=await body();if(!p.started||c.route[p.step]!==b.id)return fail('Este expediente no es el siguiente disponible.',403);
   const puzzle=c.puzzles.find(x=>x.id===b.id)!;
-  const checked=check(puzzle,b,evidenceRequirements(puzzle.id,c.route.slice(0,p.step),JSON.parse(p.discoveries??'[]')));if(!checked.correct)return json(checked);
-  const r=await db.prepare('UPDATE game_progress SET step=step+1,updated=? WHERE id=? AND step=? AND started=1').bind(Date.now(),uid,p.step).run();
+  const checked=check(puzzle,b);if(!checked.correct)return json(checked);
+  const r=await db.prepare('UPDATE game_progress SET step=step+1,updated=? WHERE id=? AND step=? AND started=1').bind(Date.now(),playerId,p.step).run();
   if(r.meta.changes!==1)return fail('La partida cambió. Actualiza el expediente.',409);
-  p=await getProgress(db,uid);return json({correct:true,clue:puzzle.clue,state:state(c,p)});
+  p=await getProgress(db,playerId);return json({...checked,state:state(c,p)});
+ }
+ if(action==='accuse'&&isWrite){
+  const b=await body();
+  if(!p.started||p.step!==28)return fail('Completa los 28 desafíos antes de reunir a los sospechosos.',403);
+  if(typeof b.name!=='string'||b.name.length>100||!validAccusation(b.name))return json({correct:false,message:'La acusación no se sostiene con todas las pruebas. Revisa el móvil, la custodia de la llave, las coartadas y la impresión.'});
+  const r=await db.prepare('UPDATE game_progress SET step=step+1,updated=? WHERE id=? AND step=? AND started=1').bind(Date.now(),playerId,p.step).run();
+  if(r.meta.changes!==1)return fail('La partida cambió. Actualiza la página.',409);
+  return json({correct:true,state:state(c,await getProgress(db,playerId))});
  }
  if(action==='album'&&!isWrite){
-  if(p.step!==22)return fail('El último legado permanece sellado.',403);
-  return json({album:c.album,mediaKey:env.ALBUM_MEDIA_KEY,culprits:['Tomás Bell','Gabriel Moreau'],letters:c.puzzles.filter(p=>p.letter).map(p=>({title:p.title,text:p.letter}))});
+  if(p.step!==29)return fail('El último legado permanece sellado.',403);
+  return json({album:c.album,mediaKey:env.ALBUM_MEDIA_KEY,culprits:[CULPRIT],letters:c.legacyLetters??legacyLetters});
  }
  if(action==='media'&&!isWrite){
   const key=url.searchParams.get('key')??'';
@@ -154,7 +148,7 @@ export async function handle(req:Request,env:Runtime,trustedUser?:string){
   const author=await admin(req,env,uid);
   const inAlbum=c.album.photos.some(x=>x.key===key)||c.album.music.some(x=>x.key===key);
   const puzzleIndex=c.route.findIndex(id=>c.puzzles.find(x=>x.id===id)?.media===key);
-  if(!author&&!(p.step===22&&inAlbum)&&!(p.started&&puzzleIndex>=0&&puzzleIndex<=p.step))return fail('Archivo privado.',403);
+  if(!author&&!(p.step===29&&inAlbum)&&!(p.started&&puzzleIndex>=0&&puzzleIndex<=p.step))return fail('Archivo privado.',403);
   const obj=await env.BUCKET?.get(key);if(!obj)return fail('Archivo no encontrado.',404);
   return new Response(obj.body,{headers:{'Content-Type':obj.httpMetadata?.contentType??'application/octet-stream','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  }

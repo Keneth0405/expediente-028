@@ -8,7 +8,7 @@ create table if not exists public.exp028_config (
 );
 create table if not exists public.exp028_progress (
   id text primary key,
-  step integer not null default 0 check (step between 0 and 22),
+  step integer not null default 0 check (step between 0 and 29),
   started integer not null default 0 check (started in (0,1)),
   updated bigint not null default 0,
   hints text not null default '{}',
