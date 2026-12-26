@@ -1,12 +1,12 @@
 # EXPEDIENTE 028 — Los secretos de la mansión Varela
-**Versión 5.0 — 28 desafíos · seis sospechosos · una única verdad**
+**Versión 5.1 — 28 desafíos · seis sospechosos · una única verdad**
 
-Una experiencia de misterio creada para Diana. La investigación comienza en el capítulo 12 y sigue una ruta narrativa no cronológica. Cada desafío exige resolver el ejercicio y recuperar su clave; la relación semántica de esa clave con una estancia permite continuar. La siguiente estancia no se identifica en el índice. El juego conserva los documentos anteriores, las pistas y las anotaciones de Diana.
+Una experiencia de misterio creada para Diana. Se recomienda iniciar en el capítulo 12, pero los 28 expedientes están disponibles desde el inicio y se muestran en un carrusel de orden mezclado. Cada desafío se archiva mediante su clave final; las pistas y relaciones semánticas siguen orientando el recorrido. Las mesas interactivas son herramientas opcionales de resolución. El juego conserva los documentos anteriores, las pistas y las anotaciones de Diana.
 
 El desenlace tiene una acusación independiente después de los 28 desafíos. El álbum original permanece cerrado hasta que se escriba correctamente el nombre y apellido de la única persona responsable. Entonces aparece una felicitación y su botón de acceso al regalo.
 
 ## Actualizar un proyecto existente
-**Lee ACTUALIZACION.md primero.** Ejecuta la migración 02 en el mismo proyecto de Supabase; no hace falta crear otro proyecto ni volver a cargar medios. Conserva tus variables y la clave original del álbum.
+**Lee ACTUALIZACION.md primero.** Ejecuta las migraciones 02 (si aún no se aplicó) y 03 en el mismo proyecto de Supabase; no hace falta crear otro proyecto ni volver a cargar medios. Conserva tus variables y la clave original del álbum.
 
 ## Instalación nueva
 1. Crea un proyecto de Supabase y ejecuta `supabase/01-install.sql` en su SQL Editor. Las tablas y el bucket son privados; el RPC solo está disponible para el rol de servicio.
@@ -33,10 +33,11 @@ Las pruebas de Node usan SQLite en memoria y un adaptador simulado: no necesitan
 
 ## Componentes principales
 - `lib/case-data.ts`: los 28 capítulos, narrativa, interacciones, lógica de extracción y soluciones; exclusivamente servidor.
-- `lib/game-server.ts`: comprobación de resultados, navegación autorizada, persistencia, panel de autor y acceso restringido al álbum.
+- `lib/game-server.ts`: comprobación de resultados, exploración libre y progreso por capítulo, persistencia, panel de autor y acceso restringido al álbum.
 - `app/game.tsx` y `app/investigation.css`: interfaz de la investigación, tablero de capítulos, cuaderno, acertijos, acusación y felicitación.
 - `app/birthday.tsx`, `app/love-book.css`, `lib/album-*.ts`, `lib/archive-media.ts`, `public/recuerdos-cifrados/`: regalo original, preservado.
-- `supabase/02-migracion-28.sql`: actualización de una instalación previa.
+- `supabase/02-migracion-28.sql`: amplía el límite de progreso.
+- `supabase/03-exploracion-libre.sql`: habilita el registro atómico de capítulos en cualquier orden, conservando partidas anteriores.
 - `public/evidencias/CREDITOS.md`: procedencia de imágenes de objetos nuevos.
 - `GUIA_AUTOR_PRIVADA.md`: información reservada para configurar y comprobar los 28 capítulos. No compartir con Diana.
 
